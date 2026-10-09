@@ -417,8 +417,14 @@ func parseInt[T integer](s string) (T, error) {
 
 func parseUint[T unsigned](s string) (T, error) {
 	var t T
-	v, err := strconv.ParseUint(strings.TrimLeft(trimDecimal(s), "+"), 0, int(unsafe.Sizeof(t))*8)
+	bitSize := int(unsafe.Sizeof(t)) * 8
+	cleaned := strings.TrimLeft(trimDecimal(s), "+")
+	v, err := strconv.ParseUint(cleaned, 0, bitSize)
 	if err != nil {
+		if vHex, hexErr := strconv.ParseUint(cleaned, 16, bitSize); hexErr == nil {
+			return T(vHex), nil
+		}
+
 		return 0, err
 	}
 
