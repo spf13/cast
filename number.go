@@ -286,7 +286,7 @@ func parseNumber[T Number](s string, base int) (T, error) {
 	}
 
 	if isUnsigned[T]() {
-		v, err := strconv.ParseUint(strings.TrimLeft(s, "+"), base, bitSize)
+		v, err := strconv.ParseUint(strings.TrimPrefix(s, "+"), base, bitSize)
 
 		return T(v), err
 	}
@@ -380,6 +380,10 @@ var stringNumberRe = regexp.MustCompile(`^([-+]?\d*)(\.\d*)?$`)
 // see [BenchmarkDecimal] for details about the implementation
 func trimDecimal(s string) string {
 	if !strings.Contains(s, ".") {
+		return s
+	}
+
+	if s == "." || s == "+." || s == "-." {
 		return s
 	}
 
