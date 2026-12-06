@@ -464,3 +464,45 @@ func BenchmarkNumber(b *testing.B) {
 		})
 	}
 }
+
+func TestStringToIntegerBaseDetection(t *testing.T) {
+	c := qt.New(t)
+
+	testCases := []struct {
+		input string
+		want  int
+		ok    bool
+	}{
+		{"42", 42, true},
+		{"+42", 42, true},
+		{"-42", -42, true},
+		{"010", 8, true},
+		{"0x1f", 31, true},
+		{"0X1F", 31, true},
+		{"0b101", 5, true},
+		{"0o17", 15, true},
+		{"1_000", 1000, true},
+		{"42.9", 42, true},
+		{"08", 0, false},
+		{" 42 ", 0, false},
+		{"1e3", 0, false},
+	}
+
+	for _, tc := range testCases {
+		got, err := cast.ToIntE(tc.input)
+		c.Assert(err == nil, qt.Equals, tc.ok, qt.Commentf("input %q", tc.input))
+		c.Assert(got, qt.Equals, tc.want, qt.Commentf("input %q", tc.input))
+	}
+
+	// The unsigned conversions parse with base 0 as well.
+	u, err := cast.ToUintE("010")
+	c.Assert(err, qt.IsNil)
+	c.Assert(u, qt.Equals, uint(8))
+
+	u, err = cast.ToUintE("0x10")
+	c.Assert(err, qt.IsNil)
+	c.Assert(u, qt.Equals, uint(16))
+
+	_, err = cast.ToUintE("-1")
+	c.Assert(err, qt.Not(qt.IsNil))
+}

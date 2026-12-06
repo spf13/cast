@@ -74,6 +74,33 @@ the code for a complete set.
     cast.ToInt(eight)              // 8
     cast.ToInt(nil)                // 0
 
+### Number strings
+
+A `string` converted to an integer type is parsed the way `strconv.ParseInt` and
+`strconv.ParseUint` parse it with base `0`, so a prefix selects the base:
+
+    cast.ToInt("42")     // 42
+    cast.ToInt("010")    // 8, octal
+    cast.ToInt("0x1f")   // 31, hexadecimal
+    cast.ToInt("0b101")  // 5, binary
+    cast.ToInt("0o17")   // 15, octal
+    cast.ToInt("1_000")  // 1000
+
+That also means a value starting with `0` is read as octal, which is the usual
+source of surprises: `cast.ToInt("010")` is `8`, not `10`. A string that is not a
+valid number in that base returns the zero value, and `ToIntE` returns the parse
+error:
+
+    cast.ToInt("08")     // 0, 8 is not an octal digit
+    cast.ToInt(" 42 ")   // 0, surrounding spaces are not trimmed
+    cast.ToInt("1e3")    // 0, an exponent is not part of an integer
+
+A decimal fraction is dropped before the integer is parsed, so `cast.ToInt("42.9")`
+is `42`.
+
+Cast has no base-10-only conversion, so call `strconv.ParseInt(s, 10, 64)` when the
+input must be read as decimal.
+
 ## Development
 
 The project uses [just](https://just.systems/) to run development tasks.
