@@ -258,11 +258,19 @@ func generateNumberTestCases(samples []any) []testCase {
 		testCases = append(testCases, testCase{"10.0E9", float64(10000000000.000000), false})
 	}
 
-	if isUint && underflowString != nil {
+	if isInt {
+		// The extremes of the target type parse from strings, including the
+		// 64-bit ones on 32-bit platforms.
+		testCases = append(testCases, testCase{cast.ToString(min), min, false})
+	}
+
+	// Strings just outside the target type's range are rejected rather than
+	// wrapped (e.g. "128" for int8 or "256" for uint8).
+	if isInt && underflowString != nil {
 		testCases = append(testCases, testCase{underflowString, zero, true})
 	}
 
-	if kind == reflect.Uint64 && isUint && overflowString != nil {
+	if isInt && overflowString != nil {
 		testCases = append(testCases, testCase{overflowString, zero, true})
 	}
 
