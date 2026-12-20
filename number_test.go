@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/big"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ type numberContext struct {
 	genericErr  func(any) (any, error)
 
 	// Order of samples:
-	// zero, one, 8, -8, 8.3, -8.3, min, max, underflow string, overflow string
+	// zero, one, 8, -8, 8.3, -8.3, alias, min, max, underflow string, overflow string
 	samples []any
 }
 
@@ -92,7 +93,7 @@ var numberContexts = map[string]numberContext{
 		generic:     toAny(cast.ToNumber[uint]),
 		specificErr: toAnyErr(cast.ToUintE),
 		genericErr:  toAnyErr(cast.ToNumberE[uint]),
-		samples:     []any{uint(0), uint(1), uint(8), uint(0), uint(8), uint(0), MyUint(8), uint(0), uint(math.MaxUint), nil, nil},
+		samples:     []any{uint(0), uint(1), uint(8), uint(0), uint(8), uint(0), MyUint(8), uint(0), uint(math.MaxUint), "-1", new(big.Int).Lsh(big.NewInt(1), strconv.IntSize).String()},
 	},
 	"uint8": {
 		to:          toAny(cast.To[uint8]),
@@ -164,11 +165,6 @@ func generateNumberTestCases(samples []any) []testCase {
 	max := samples[8]
 	underflowString := samples[9]
 	overflowString := samples[10]
-
-	_ = min
-	_ = max
-	_ = underflowString
-	_ = overflowString
 
 	kind := reflect.TypeOf(zero).Kind()
 	isSint := kind == reflect.Int || kind == reflect.Int8 || kind == reflect.Int16 || kind == reflect.Int32 || kind == reflect.Int64
@@ -245,6 +241,10 @@ func generateNumberTestCases(samples []any) []testCase {
 		testCases = append(
 			testCases,
 
+			testCase{cast.ToString(min), min, false},
+			testCase{underflowString, zero, true},
+			testCase{overflowString, zero, true},
+
 			testCase{".5", zero, false},
 			testCase{"+8.", eight, false},
 			testCase{"+.25", zero, false},
@@ -258,23 +258,32 @@ func generateNumberTestCases(samples []any) []testCase {
 		testCases = append(testCases, testCase{"10.0E9", float64(10000000000.000000), false})
 	}
 
-	if isInt {
-		// The extremes of the target type parse from strings, including the
-		// 64-bit ones on 32-bit platforms.
-		testCases = append(testCases, testCase{cast.ToString(min), min, false})
-	}
-
-	// Strings just outside the target type's range are rejected rather than
-	// wrapped (e.g. "128" for int8 or "256" for uint8).
-	if isInt && underflowString != nil {
-		testCases = append(testCases, testCase{underflowString, zero, true})
-	}
-
-	if isInt && overflowString != nil {
-		testCases = append(testCases, testCase{overflowString, zero, true})
-	}
-
 	return testCases
+}
+
+func TestIntegerParseErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		target string
+		input  any
+		want   error
+	}{
+		{"int8", "-129", strconv.ErrRange},
+		{"int8", "0x80", strconv.ErrRange},
+		{"int8", json.Number("128.5"), strconv.ErrRange},
+		{"uint8", "+256", strconv.ErrRange},
+		{"uint8", json.Number("256"), strconv.ErrRange},
+		{"uint8", "-1", strconv.ErrSyntax},
+	} {
+		ctx := numberContexts[tc.target]
+		c := qt.New(t)
+		comment := qt.Commentf("target: %s, input: %#v", tc.target, tc.input)
+		v, err := ctx.toErr(tc.input)
+		c.Assert(err, qt.ErrorIs, tc.want, comment)
+		c.Assert(v, qt.Equals, ctx.samples[0], comment)
+		c.Assert(ctx.to(tc.input), qt.Equals, ctx.samples[0], comment)
+	}
 }
 
 func TestNumber(t *testing.T) {
