@@ -20,6 +20,10 @@ func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (m
 
 	switch v := i.(type) {
 	case map[K]V:
+		if v == nil {
+			return m, nil
+		}
+
 		return v, nil
 
 	case map[K]any:
@@ -45,6 +49,10 @@ func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (m
 
 	case string:
 		err := jsonStringToObject(v, &m)
+		if m == nil {
+			m = map[K]V{}
+		}
+
 		return m, err
 
 	default:
@@ -67,6 +75,10 @@ func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 
 	switch v := i.(type) {
 	case map[string][]string:
+		if v == nil {
+			return m, nil
+		}
+
 		return v, nil
 	case map[string][]any:
 		for k, val := range v {
@@ -118,6 +130,10 @@ func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 		}
 	case string:
 		err := jsonStringToObject(v, &m)
+		if m == nil {
+			m = map[string][]string{}
+		}
+
 		return m, err
 	default:
 		return m, fmt.Errorf(errorMsg, i, i, m)
@@ -142,11 +158,15 @@ func toStringMapIntE[T int | int64](i any, fn func(any) T, fnE func(any) (T, err
 	m := map[string]T{}
 
 	if i == nil {
-		return nil, fmt.Errorf(errorMsg, i, i, m)
+		return m, fmt.Errorf(errorMsg, i, i, m)
 	}
 
 	switch v := i.(type) {
 	case map[string]T:
+		if v == nil {
+			return m, nil
+		}
+
 		return v, nil
 
 	case map[string]any:
@@ -172,6 +192,10 @@ func toStringMapIntE[T int | int64](i any, fn func(any) T, fnE func(any) (T, err
 
 	case string:
 		err := jsonStringToObject(v, &m)
+		if m == nil {
+			m = map[string]T{}
+		}
+
 		return m, err
 	}
 
