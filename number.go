@@ -39,7 +39,7 @@ type Integer interface {
 }
 
 // ToNumberE casts any value to a [Number] type.
-// Integer strings use base 0 (prefix detection). Use [ToIntegerBaseE] to specify a base.
+// Integer strings use base 0 (prefix detection). Use [ToBaseE] to specify a base.
 func ToNumberE[T Number](i any) (T, error) {
 	return toNumberE[T](i, 0)
 }
@@ -51,7 +51,7 @@ func ToNumber[T Number](i any) T {
 	return v
 }
 
-// ToIntegerBaseE casts i to an [Integer], parsing strings in the given base.
+// ToBaseE casts i to an [Integer], parsing strings in the given base.
 // Base 0 detects prefixes as in [strconv.ParseInt]: 0b for binary, 0o or a
 // leading zero for octal, and 0x for hexadecimal. Otherwise it uses decimal.
 // Bases 2 through 36 parse the digits directly, without prefix detection.
@@ -60,13 +60,13 @@ func ToNumber[T Number](i any) T {
 // Bases 0 and 10 truncate decimal fractions as [ToNumberE] does. Other bases
 // require integer digits. The base is only checked when parsing a non-empty
 // string. Other inputs, including [json.Number], behave as they do in [ToNumberE].
-func ToIntegerBaseE[T Integer](i any, base int) (T, error) {
+func ToBaseE[T Integer](i any, base int) (T, error) {
 	return toNumberE[T](i, base)
 }
 
-// ToIntegerBase is like [ToIntegerBaseE] but returns zero on error.
-func ToIntegerBase[T Integer](i any, base int) T {
-	v, _ := ToIntegerBaseE[T](i, base)
+// ToBase is like [ToBaseE] but returns zero on error.
+func ToBase[T Integer](i any, base int) T {
+	v, _ := ToBaseE[T](i, base)
 
 	return v
 }
@@ -327,13 +327,13 @@ func ToInt8E(i any) (int8, error) {
 }
 
 // ToIntE casts an interface to an int type.
-// A leading zero selects octal. Use [ToIntegerBaseE] with base 10 for padded decimal strings.
+// A leading zero selects octal. Use [ToBaseE] with base 10 for padded decimal strings.
 func ToIntE(i any) (int, error) {
 	return ToNumberE[int](i)
 }
 
 // ToUintE casts an interface to a uint type.
-// A leading zero selects octal. Use [ToIntegerBaseE] with base 10 for padded decimal strings.
+// A leading zero selects octal. Use [ToBaseE] with base 10 for padded decimal strings.
 func ToUintE(i any) (uint, error) {
 	return ToNumberE[uint](i)
 }

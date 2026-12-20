@@ -80,23 +80,23 @@ the code for a complete set.
 prefix: `0b` for binary, `0o` or a leading `0` for octal, and `0x` for
 hexadecimal. Without a prefix, the base is decimal.
 
-Use `ToIntegerBase` with base 10 for zero-padded decimal strings:
+Use `ToBase` with base 10 for zero-padded decimal strings:
 
 ```go
-cast.ToInt("010")                  // 8 (octal)
-cast.ToInt("08")                   // 0 (invalid octal)
-cast.ToIntegerBase[int]("010", 10) // 10
-cast.ToIntegerBase[int]("08", 10)  // 8
+cast.ToInt("010")           // 8 (octal)
+cast.ToInt("08")            // 0 (invalid octal)
+cast.ToBase[int]("010", 10) // 10
+cast.ToBase[int]("08", 10)  // 8
 ```
 
 Base 0 uses the same prefix detection as `ToInt`. For bases 2 through 36,
-pass the digits without a prefix. Use `ToIntegerBaseE` to distinguish a
+pass the digits without a prefix. Use `ToBaseE` to distinguish a
 valid zero from a parsing error.
 
 ```go
-cast.ToIntegerBaseE[uint8]("ff", 16)   // 255, nil
-cast.ToIntegerBaseE[uint8]("0xff", 0)  // 255, nil
-cast.ToIntegerBaseE[uint8]("100", 16)  // 0, range error
+cast.ToBaseE[uint8]("ff", 16)  // 255, nil
+cast.ToBaseE[uint8]("0xff", 0) // 255, nil
+cast.ToBaseE[uint8]("100", 16) // 0, range error
 ```
 
 ## Development

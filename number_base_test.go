@@ -20,18 +20,18 @@ import (
 
 func ExampleToInt_zeroPadded() {
 	fmt.Println(cast.ToInt("010"))
-	fmt.Println(cast.ToIntegerBase[int]("010", 10))
-	fmt.Println(cast.ToIntegerBase[int]("08", 10))
+	fmt.Println(cast.ToBase[int]("010", 10))
+	fmt.Println(cast.ToBase[int]("08", 10))
 	// Output:
 	// 8
 	// 10
 	// 8
 }
 
-func ExampleToIntegerBase() {
-	fmt.Println(cast.ToIntegerBase[int]("-101", 2))
-	fmt.Println(cast.ToIntegerBase[uint8]("ff", 16))
-	fmt.Println(cast.ToIntegerBase[uint8]("0xff", 0))
+func ExampleToBase() {
+	fmt.Println(cast.ToBase[int]("-101", 2))
+	fmt.Println(cast.ToBase[uint8]("ff", 16))
+	fmt.Println(cast.ToBase[uint8]("0xff", 0))
 	// Output:
 	// -5
 	// 255
@@ -43,7 +43,7 @@ func checkIntegerBase[T cast.Integer](t *testing.T, input any, base int, want T,
 
 	c := qt.New(t)
 	comment := qt.Commentf("target: %T, input: %#v (%T), base: %d", want, input, input, base)
-	got, err := cast.ToIntegerBaseE[T](input, base)
+	got, err := cast.ToBaseE[T](input, base)
 	if wantErr != nil {
 		c.Assert(err, qt.ErrorIs, wantErr, comment)
 	} else {
@@ -51,10 +51,10 @@ func checkIntegerBase[T cast.Integer](t *testing.T, input any, base int, want T,
 	}
 
 	c.Assert(got, qt.Equals, want, comment)
-	c.Assert(cast.ToIntegerBase[T](input, base), qt.Equals, want, comment)
+	c.Assert(cast.ToBase[T](input, base), qt.Equals, want, comment)
 }
 
-func TestIntegerBase(t *testing.T) {
+func TestToBase(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -93,7 +93,7 @@ func TestIntegerBase(t *testing.T) {
 	}
 }
 
-func TestIntegerBaseBounds(t *testing.T) {
+func TestToBaseBounds(t *testing.T) {
 	t.Parallel()
 
 	checkIntegerBase(t, "-80", 16, int8(math.MinInt8), nil)
@@ -110,16 +110,16 @@ func TestIntegerBaseBounds(t *testing.T) {
 	checkIntegerBase(t, strconv.FormatUint(math.MaxUint, 16), 16, uint(math.MaxUint), nil)
 }
 
-func TestIntegerBaseInvalid(t *testing.T) {
+func TestToBaseInvalid(t *testing.T) {
 	t.Parallel()
 
 	c := qt.New(t)
 	for _, base := range []int{-1, 1, 37} {
-		got, err := cast.ToIntegerBaseE[int]("10", base)
+		got, err := cast.ToBaseE[int]("10", base)
 		var numErr *strconv.NumError
 		c.Assert(errors.As(err, &numErr), qt.IsTrue)
 		c.Assert(got, qt.Equals, 0)
-		c.Assert(cast.ToIntegerBase[uint]("10", base), qt.Equals, uint(0))
+		c.Assert(cast.ToBase[uint]("10", base), qt.Equals, uint(0))
 
 		checkIntegerBase(t, 10, base, 10, nil)
 		checkIntegerBase(t, "", base, 0, nil)
