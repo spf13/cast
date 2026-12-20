@@ -353,7 +353,7 @@ func ToUint16E(i any) (uint16, error) {
 	return ToNumberE[uint16](i)
 }
 
-// ToUint8E casts an interface to a uint type.
+// ToUint8E casts an interface to a uint8 type.
 func ToUint8E(i any) (uint8, error) {
 	return ToNumberE[uint8](i)
 }
