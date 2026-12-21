@@ -288,3 +288,53 @@ func TestStringMapString(t *testing.T) {
 
 	runMapTests(t, testCases, cast.ToStringMapString, cast.ToStringMapStringE)
 }
+
+// The map casters must never return a nil map: callers assign into the
+// result, and a nil map panics on assignment. This covers the paths that
+// still returned nil after the empty-map-on-failure fix in #283.
+func TestStringMapNeverReturnsNilMap(t *testing.T) {
+	c := qt.New(t)
+
+	// Conversion failure.
+	mInt, err := cast.ToStringMapIntE(nil)
+	c.Assert(err, qt.IsNotNil)
+	c.Assert(mInt == nil, qt.IsFalse)
+
+	mInt64, err := cast.ToStringMapInt64E(nil)
+	c.Assert(err, qt.IsNotNil)
+	c.Assert(mInt64 == nil, qt.IsFalse)
+
+	// Typed nil maps.
+	mString, err := cast.ToStringMapStringE(map[string]string(nil))
+	c.Assert(err, qt.IsNil)
+	c.Assert(mString == nil, qt.IsFalse)
+
+	mInt, err = cast.ToStringMapIntE(map[string]int(nil))
+	c.Assert(err, qt.IsNil)
+	c.Assert(mInt == nil, qt.IsFalse)
+
+	mStringSlice, err := cast.ToStringMapStringSliceE(map[string][]string(nil))
+	c.Assert(err, qt.IsNil)
+	c.Assert(mStringSlice == nil, qt.IsFalse)
+
+	mAny, err := cast.ToStringMapE(map[string]any(nil))
+	c.Assert(err, qt.IsNil)
+	c.Assert(mAny == nil, qt.IsFalse)
+
+	// JSON null unmarshals into a nil map.
+	mString, err = cast.ToStringMapStringE("null")
+	c.Assert(err, qt.IsNil)
+	c.Assert(mString == nil, qt.IsFalse)
+
+	mInt, err = cast.ToStringMapIntE("null")
+	c.Assert(err, qt.IsNil)
+	c.Assert(mInt == nil, qt.IsFalse)
+
+	mStringSlice, err = cast.ToStringMapStringSliceE("null")
+	c.Assert(err, qt.IsNil)
+	c.Assert(mStringSlice == nil, qt.IsFalse)
+
+	mBool, err := cast.ToStringMapBoolE("null")
+	c.Assert(err, qt.IsNil)
+	c.Assert(mBool == nil, qt.IsFalse)
+}
