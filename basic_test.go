@@ -8,6 +8,7 @@ package cast_test
 import (
 	"encoding/json"
 	"html/template"
+	"strings"
 	"testing"
 	"time"
 
@@ -163,4 +164,34 @@ type fu struct {
 
 func (x fu) Error() string {
 	return x.val
+}
+
+func TestBoolJSONNumbers(t *testing.T) {
+	for _, input := range []string{"0.5", "-0.5", "1.5", "1e-2", "0e3", "0", "1", "-1"} {
+		t.Run(input, func(t *testing.T) {
+			var ordinary, precise any
+			if err := json.Unmarshal([]byte(input), &ordinary); err != nil {
+				t.Fatal(err)
+			}
+			decoder := json.NewDecoder(strings.NewReader(input))
+			decoder.UseNumber()
+			if err := decoder.Decode(&precise); err != nil {
+				t.Fatal(err)
+			}
+			want, err := cast.ToBoolE(ordinary)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := cast.ToBoolE(precise)
+			if err != nil || got != want {
+				t.Errorf("ToBoolE(%v): got %v, %v; want %v, nil", precise, got, err, want)
+			}
+			if got := cast.ToBool(precise); got != want {
+				t.Errorf("ToBool(%v): got %v, want %v", precise, got, want)
+			}
+		})
+	}
+	if _, err := cast.ToBoolE(json.Number("not a number")); err == nil {
+		t.Fatal("invalid number did not return an error")
+	}
 }
