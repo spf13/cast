@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -64,17 +65,6 @@ func ToTimeInDefaultLocationE(i any, location *time.Location) (tim time.Time, er
 func ToDurationE(i any) (time.Duration, error) {
 	i, _ = indirect(i)
 
-	// Preserve integer nanoseconds above 2^53. Fractional and exponent
-	// forms still use the float conversion below.
-	if n, ok := i.(json.Number); ok && n != "" && !strings.ContainsAny(string(n), ".eE") {
-		ns, err := n.Int64()
-		if err != nil {
-			return 0, fmt.Errorf(errorMsgWith, i, i, time.Duration(0), err)
-		}
-
-		return time.Duration(ns), nil
-	}
-
 	switch s := i.(type) {
 	case time.Duration:
 		return s, nil
@@ -93,6 +83,9 @@ func ToDurationE(i any) (time.Duration, error) {
 			return 0, errors.New(strings.ReplaceAll(err.Error(), " float64", "time.Duration"))
 		}
 
+		if math.IsNaN(v) || v < -1<<63 || v >= 1<<63 {
+			return 0, fmt.Errorf(errorMsg, i, i, time.Duration(0))
+		}
 		return time.Duration(v), nil
 	case string:
 		if !strings.ContainsAny(s, "nsuµmh") {
