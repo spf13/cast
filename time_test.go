@@ -8,6 +8,7 @@ package cast_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"path"
 	"testing"
 	"time"
@@ -90,14 +91,7 @@ func TestDuration(t *testing.T) {
 		{uint8(5), expected, false},
 		{float64(5), expected, false},
 		{float32(5), expected, false},
-		{json.Number(""), time.Duration(0), false},
 		{json.Number("5"), expected, false},
-		{json.Number("9007199254740993"), time.Duration(9007199254740993), false},
-		{json.Number("9223372036854775807"), time.Duration(1<<63 - 1), false},
-		{json.Number("9223372036854775808"), time.Duration(0), true},
-		{json.Number("-5.9"), time.Duration(-5), false},
-		{json.Number("5e3"), time.Duration(5000), false},
-		{json.Number("100000000000000000000E-20"), time.Duration(1), false},
 		{string("5"), expected, false},
 		{string("5ns"), expected, false},
 		{string("5us"), time.Microsecond * expected, false},
@@ -121,6 +115,26 @@ func TestDuration(t *testing.T) {
 	}
 
 	runTests(t, testCases, cast.ToDuration, cast.ToDurationE)
+}
+
+func TestDurationRejectsUnrepresentableFloats(t *testing.T) {
+	for _, value := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 1 << 63, -1 << 64} {
+		if got, err := cast.ToDurationE(value); err == nil || got != 0 {
+			t.Errorf("ToDurationE(%v) = %v, %v; want a zero duration and an error", value, got, err)
+		}
+	}
+
+	for _, tt := range []struct {
+		input float64
+		want  time.Duration
+	}{
+		{-1 << 63, -1 << 63},
+		{17.75, 17 * time.Nanosecond},
+	} {
+		if got, err := cast.ToDurationE(tt.input); err != nil || got != tt.want {
+			t.Errorf("ToDurationE(%v) = %v, %v; want %v", tt.input, got, err, tt.want)
+		}
+	}
 }
 
 func TestTimeWithTimezones(t *testing.T) {

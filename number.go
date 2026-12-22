@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unsafe"
 )
 
 var errNegativeNotAllowed = errors.New("unable to cast negative value")
@@ -30,18 +29,53 @@ type float64Provider interface {
 //
 // It represents the supported number types this package can cast to.
 type Number interface {
-	Integer | float32 | float64
+	int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64 | float32 | float64
 }
 
-// Integer represents the signed and unsigned integer types this package can cast to.
-type Integer interface {
-	int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64
+type integer interface {
+	int | int8 | int16 | int32 | int64
+}
+
+type unsigned interface {
+	uint | uint8 | uint16 | uint32 | uint64
+}
+
+type float interface {
+	float32 | float64
 }
 
 // ToNumberE casts any value to a [Number] type.
-// Integer strings use base 0 (prefix detection). Use [ToBaseE] to specify a base.
 func ToNumberE[T Number](i any) (T, error) {
-	return toNumberE[T](i, 0)
+	var t T
+
+	switch any(t).(type) {
+	case int:
+		return toNumberE[T](i, parseNumber[T])
+	case int8:
+		return toNumberE[T](i, parseNumber[T])
+	case int16:
+		return toNumberE[T](i, parseNumber[T])
+	case int32:
+		return toNumberE[T](i, parseNumber[T])
+	case int64:
+		return toNumberE[T](i, parseNumber[T])
+	case uint:
+		return toUnsignedNumberE[T](i, parseNumber[T])
+	case uint8:
+		return toUnsignedNumberE[T](i, parseNumber[T])
+	case uint16:
+		return toUnsignedNumberE[T](i, parseNumber[T])
+	case uint32:
+		return toUnsignedNumberE[T](i, parseNumber[T])
+	case uint64:
+		return toUnsignedNumberE[T](i, parseNumber[T])
+	case float32:
+		return toNumberE[T](i, parseNumber[T])
+	case float64:
+		return toNumberE[T](i, parseNumber[T])
+	default:
+		return 0, fmt.Errorf("unknown number type: %T", t)
+	}
 }
 
 // ToNumber casts any value to a [Number] type.
@@ -51,38 +85,12 @@ func ToNumber[T Number](i any) T {
 	return v
 }
 
-// ToBaseE casts i to an [Integer], parsing strings in the given base.
-// Base 0 detects prefixes as in [strconv.ParseInt]: 0b for binary, 0o or a
-// leading zero for octal, and 0x for hexadecimal. Otherwise it uses decimal.
-// Bases 2 through 36 parse the digits directly, without prefix detection.
-// Use base 10 for zero-padded decimal strings such as "08" or "010".
-//
-// Bases 0 and 10 truncate decimal fractions as [ToNumberE] does. Other bases
-// require integer digits. The base is only checked when parsing a non-empty
-// string. Other inputs, including [json.Number], behave as they do in [ToNumberE].
-func ToBaseE[T Integer](i any, base int) (T, error) {
-	return toNumberE[T](i, base)
-}
-
-// ToBase is like [ToBaseE] but returns zero on error.
-func ToBase[T Integer](i any, base int) T {
-	v, _ := ToBaseE[T](i, base)
-
-	return v
-}
-
-func isUnsigned[T Number]() bool {
-	var t T
-	switch any(t).(type) {
-	case uint, uint8, uint16, uint32, uint64:
-		return true
-	default:
-		return false
-	}
-}
-
-// toNumber returns false if the input needs further conversion.
+// toNumber's semantics differ from other "to" functions.
+// It returns false as the second parameter if the conversion fails.
+// This is to signal other callers that they should proceed with their own conversions.
 func toNumber[T Number](i any) (T, bool) {
+	i, _ = indirect(i)
+
 	switch s := i.(type) {
 	case T:
 		return s, true
@@ -127,31 +135,37 @@ func toNumber[T Number](i any) (T, bool) {
 	return 0, false
 }
 
-func toNumberE[T Number](i any, base int) (T, error) {
-	i, _ = indirect(i)
-
-	if isUnsigned[T]() {
-		v, valid, ok := toUnsignedNumber[T](i)
-		if !valid {
-			return 0, errNegativeNotAllowed
-		}
-
-		if ok {
-			return v, nil
-		}
-	} else if v, ok := toNumber[T](i); ok {
-		return v, nil
+func toNumberE[T Number](i any, parseFn func(string) (T, error)) (T, error) {
+	n, ok := toNumber[T](i)
+	if ok {
+		return n, nil
 	}
 
-	var n T
-	var text string
+	i, _ = indirect(i)
+
 	switch s := i.(type) {
 	case string:
-		text = s
+		if s == "" {
+			return 0, nil
+		}
+
+		v, err := parseFn(s)
+		if err != nil {
+			return 0, fmt.Errorf(errorMsgWith, i, i, n, err)
+		}
+
+		return v, nil
 	case json.Number:
-		// A JSON number is already numeric, even when decoded with UseNumber.
-		text = string(s)
-		base = 0
+		if s == "" {
+			return 0, nil
+		}
+
+		v, err := parseFn(string(s))
+		if err != nil {
+			return 0, fmt.Errorf(errorMsgWith, i, i, n, err)
+		}
+
+		return v, nil
 	case float64EProvider:
 		if _, ok := any(n).(float64); !ok {
 			return 0, fmt.Errorf(errorMsg, i, i, n)
@@ -171,25 +185,16 @@ func toNumberE[T Number](i any, base int) (T, error) {
 		return T(s.Float64()), nil
 	default:
 		if i, ok := resolveAlias(i); ok {
-			return toNumberE[T](i, base)
+			return toNumberE(i, parseFn)
 		}
 
 		return 0, fmt.Errorf(errorMsg, i, i, n)
 	}
-
-	if text == "" {
-		return 0, nil
-	}
-
-	v, err := parseNumber[T](text, base)
-	if err != nil {
-		return 0, fmt.Errorf(errorMsgWith, i, i, n, err)
-	}
-
-	return v, nil
 }
 
 func toUnsignedNumber[T Number](i any) (T, bool, bool) {
+	i, _ = indirect(i)
+
 	switch s := i.(type) {
 	case T:
 		return s, true, true
@@ -270,92 +275,233 @@ func toUnsignedNumber[T Number](i any) (T, bool, bool) {
 	return 0, true, false
 }
 
-func parseNumber[T Number](s string, base int) (T, error) {
+func toUnsignedNumberE[T Number](i any, parseFn func(string) (T, error)) (T, error) {
+	n, valid, ok := toUnsignedNumber[T](i)
+	if ok {
+		return n, nil
+	}
+
+	i, _ = indirect(i)
+
+	if !valid {
+		return 0, errNegativeNotAllowed
+	}
+
+	switch s := i.(type) {
+	case string:
+		if s == "" {
+			return 0, nil
+		}
+
+		v, err := parseFn(s)
+		if err != nil {
+			return 0, fmt.Errorf(errorMsgWith, i, i, n, err)
+		}
+
+		return v, nil
+	case json.Number:
+		if s == "" {
+			return 0, nil
+		}
+
+		v, err := parseFn(string(s))
+		if err != nil {
+			return 0, fmt.Errorf(errorMsgWith, i, i, n, err)
+		}
+
+		return v, nil
+	case float64EProvider:
+		if _, ok := any(n).(float64); !ok {
+			return 0, fmt.Errorf(errorMsg, i, i, n)
+		}
+
+		v, err := s.Float64()
+		if err != nil {
+			return 0, fmt.Errorf(errorMsg, i, i, n)
+		}
+
+		if v < 0 {
+			return 0, errNegativeNotAllowed
+		}
+
+		return T(v), nil
+	case float64Provider:
+		if _, ok := any(n).(float64); !ok {
+			return 0, fmt.Errorf(errorMsg, i, i, n)
+		}
+
+		v := s.Float64()
+
+		if v < 0 {
+			return 0, errNegativeNotAllowed
+		}
+
+		return T(v), nil
+	default:
+		if i, ok := resolveAlias(i); ok {
+			return toUnsignedNumberE(i, parseFn)
+		}
+
+		return 0, fmt.Errorf(errorMsg, i, i, n)
+	}
+}
+
+func parseNumber[T Number](s string) (T, error) {
 	var t T
-	bitSize := int(unsafe.Sizeof(t)) * 8
 
 	switch any(t).(type) {
-	case float32, float64:
-		v, err := strconv.ParseFloat(s, bitSize)
+	case int:
+		v, err := parseInt[int](s)
 
 		return T(v), err
-	}
-
-	if base == 0 || base == 10 {
-		s = trimDecimal(s)
-	}
-
-	if isUnsigned[T]() {
-		v, err := strconv.ParseUint(strings.TrimLeft(s, "+"), base, bitSize)
+	case int8:
+		v, err := parseInt[int8](s)
 
 		return T(v), err
+	case int16:
+		v, err := parseInt[int16](s)
+
+		return T(v), err
+	case int32:
+		v, err := parseInt[int32](s)
+
+		return T(v), err
+	case int64:
+		v, err := parseInt[int64](s)
+
+		return T(v), err
+	case uint:
+		v, err := parseUint[uint](s)
+
+		return T(v), err
+	case uint8:
+		v, err := parseUint[uint8](s)
+
+		return T(v), err
+	case uint16:
+		v, err := parseUint[uint16](s)
+
+		return T(v), err
+	case uint32:
+		v, err := parseUint[uint32](s)
+
+		return T(v), err
+	case uint64:
+		v, err := parseUint[uint64](s)
+
+		return T(v), err
+	case float32:
+		v, err := strconv.ParseFloat(s, 32)
+
+		return T(v), err
+	case float64:
+		v, err := strconv.ParseFloat(s, 64)
+
+		return T(v), err
+
+	default:
+		return 0, fmt.Errorf("unknown number type: %T", t)
+	}
+}
+
+func parseInt[T integer](s string) (T, error) {
+	v, err := strconv.ParseInt(trimDecimal(s), 0, 0)
+	if err != nil {
+		return 0, err
 	}
 
-	v, err := strconv.ParseInt(s, base, bitSize)
+	return T(v), nil
+}
 
-	return T(v), err
+func parseUint[T unsigned](s string) (T, error) {
+	v, err := strconv.ParseUint(strings.TrimLeft(trimDecimal(s), "+"), 0, 0)
+	if err != nil {
+		return 0, err
+	}
+
+	return T(v), nil
+}
+
+func parseFloat[T float](s string) (T, error) {
+	var t T
+
+	var v any
+	var err error
+
+	switch any(t).(type) {
+	case float32:
+		n, e := strconv.ParseFloat(s, 32)
+
+		v = float32(n)
+		err = e
+	case float64:
+		n, e := strconv.ParseFloat(s, 64)
+
+		v = float64(n)
+		err = e
+	}
+
+	return v.(T), err
 }
 
 // ToFloat64E casts an interface to a float64 type.
 func ToFloat64E(i any) (float64, error) {
-	return ToNumberE[float64](i)
+	return toNumberE[float64](i, parseFloat[float64])
 }
 
 // ToFloat32E casts an interface to a float32 type.
 func ToFloat32E(i any) (float32, error) {
-	return ToNumberE[float32](i)
+	return toNumberE[float32](i, parseFloat[float32])
 }
 
 // ToInt64E casts an interface to an int64 type.
 func ToInt64E(i any) (int64, error) {
-	return ToNumberE[int64](i)
+	return toNumberE[int64](i, parseInt[int64])
 }
 
 // ToInt32E casts an interface to an int32 type.
 func ToInt32E(i any) (int32, error) {
-	return ToNumberE[int32](i)
+	return toNumberE[int32](i, parseInt[int32])
 }
 
 // ToInt16E casts an interface to an int16 type.
 func ToInt16E(i any) (int16, error) {
-	return ToNumberE[int16](i)
+	return toNumberE[int16](i, parseInt[int16])
 }
 
 // ToInt8E casts an interface to an int8 type.
 func ToInt8E(i any) (int8, error) {
-	return ToNumberE[int8](i)
+	return toNumberE[int8](i, parseInt[int8])
 }
 
 // ToIntE casts an interface to an int type.
-// A leading zero selects octal. Use [ToBaseE] with base 10 for padded decimal strings.
 func ToIntE(i any) (int, error) {
-	return ToNumberE[int](i)
+	return toNumberE[int](i, parseInt[int])
 }
 
 // ToUintE casts an interface to a uint type.
-// A leading zero selects octal. Use [ToBaseE] with base 10 for padded decimal strings.
 func ToUintE(i any) (uint, error) {
-	return ToNumberE[uint](i)
+	return toUnsignedNumberE[uint](i, parseUint[uint])
 }
 
 // ToUint64E casts an interface to a uint64 type.
 func ToUint64E(i any) (uint64, error) {
-	return ToNumberE[uint64](i)
+	return toUnsignedNumberE[uint64](i, parseUint[uint64])
 }
 
 // ToUint32E casts an interface to a uint32 type.
 func ToUint32E(i any) (uint32, error) {
-	return ToNumberE[uint32](i)
+	return toUnsignedNumberE[uint32](i, parseUint[uint32])
 }
 
 // ToUint16E casts an interface to a uint16 type.
 func ToUint16E(i any) (uint16, error) {
-	return ToNumberE[uint16](i)
+	return toUnsignedNumberE[uint16](i, parseUint[uint16])
 }
 
-// ToUint8E casts an interface to a uint8 type.
+// ToUint8E casts an interface to a uint type.
 func ToUint8E(i any) (uint8, error) {
-	return ToNumberE[uint8](i)
+	return toUnsignedNumberE[uint8](i, parseUint[uint8])
 }
 
 func trimZeroDecimal(s string) string {

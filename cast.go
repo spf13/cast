@@ -31,29 +31,29 @@ func ToE[T Basic](i any) (T, error) {
 	case bool:
 		v, err = ToBoolE(i)
 	case int:
-		v, err = ToIntE(i)
+		v, err = toNumberE[int](i, parseInt[int])
 	case int8:
-		v, err = ToInt8E(i)
+		v, err = toNumberE[int8](i, parseInt[int8])
 	case int16:
-		v, err = ToInt16E(i)
+		v, err = toNumberE[int16](i, parseInt[int16])
 	case int32:
-		v, err = ToInt32E(i)
+		v, err = toNumberE[int32](i, parseInt[int32])
 	case int64:
-		v, err = ToInt64E(i)
+		v, err = toNumberE[int64](i, parseInt[int64])
 	case uint:
-		v, err = ToUintE(i)
+		v, err = toUnsignedNumberE[uint](i, parseUint[uint])
 	case uint8:
-		v, err = ToUint8E(i)
+		v, err = toUnsignedNumberE[uint8](i, parseUint[uint8])
 	case uint16:
-		v, err = ToUint16E(i)
+		v, err = toUnsignedNumberE[uint16](i, parseUint[uint16])
 	case uint32:
-		v, err = ToUint32E(i)
+		v, err = toUnsignedNumberE[uint32](i, parseUint[uint32])
 	case uint64:
-		v, err = ToUint64E(i)
+		v, err = toUnsignedNumberE[uint64](i, parseUint[uint64])
 	case float32:
-		v, err = ToFloat32E(i)
+		v, err = toNumberE[float32](i, parseFloat[float32])
 	case float64:
-		v, err = ToFloat64E(i)
+		v, err = toNumberE[float64](i, parseFloat[float64])
 	case time.Time:
 		v, err = ToTimeE(i)
 	case time.Duration:
