@@ -85,7 +85,14 @@ func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 			case []string:
 				m[ToString(k)] = vt
 			default:
-				m[ToString(k)] = []string{ToString(val)}
+				// Preserve scalar strings and byte slices as a single value.
+				if str, err := ToStringE(val); err == nil {
+					m[k] = []string{str}
+				} else if items, ok, err := toSliceEOk[string](val); ok && err == nil {
+					m[k] = items
+				} else {
+					m[k] = []string{""}
+				}
 			}
 		}
 		return m, nil
