@@ -60,10 +60,12 @@ func ParseDateWith(s string, location *time.Location, formats []TimeFormat) (d t
 	for _, format := range formats {
 		if d, e = time.Parse(format.Format, s); e == nil {
 
-			// Some time formats have a zone name, but no offset, so it gets
-			// put in that zone name (not the default one passed in to us), but
-			// without that zone's offset. So set the location manually.
-			if format.Typ <= TimeFormatNamedTimezone {
+			// Formats without a numeric offset (no timezone, a zone name only,
+			// or time-only) are interpreted in the default location. A zone
+			// name alone is put in that zone name (not the default one passed
+			// in to us), but without that zone's offset, so set the location
+			// manually.
+			if !format.HasTimezone() {
 				if location == nil {
 					location = time.Local
 				}
