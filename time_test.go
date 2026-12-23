@@ -245,6 +245,45 @@ func TestTimeWithTimezones(t *testing.T) {
 	}
 }
 
+func TestToTimeInDefaultLocationTimeOnly(t *testing.T) {
+	custom := time.FixedZone("custom", 9*60*60)
+
+	testCases := []struct {
+		name     string
+		input    string
+		expected func(loc *time.Location) time.Time
+	}{
+		{"Kitchen", "11:04PM", func(loc *time.Location) time.Time { return time.Date(0, 1, 1, 23, 4, 0, 0, loc) }},
+		{"Stamp", "Nov 10 23:00:01", func(loc *time.Location) time.Time { return time.Date(0, 11, 10, 23, 0, 1, 0, loc) }},
+		{"StampMilli", "Nov 10 23:00:01.123", func(loc *time.Location) time.Time { return time.Date(0, 11, 10, 23, 0, 1, 123000000, loc) }},
+		{"StampMicro", "Nov 10 23:00:01.123456", func(loc *time.Location) time.Time { return time.Date(0, 11, 10, 23, 0, 1, 123456000, loc) }},
+		{"StampNano", "Nov 10 23:00:01.123456789", func(loc *time.Location) time.Time { return time.Date(0, 11, 10, 23, 0, 1, 123456789, loc) }},
+	}
+
+	locations := []struct {
+		name     string
+		location *time.Location
+		expected *time.Location
+	}{
+		{"custom location", custom, custom},
+		{"UTC", time.UTC, time.UTC},
+		{"nil location", nil, time.Local},
+	}
+
+	for _, tc := range testCases {
+		for _, l := range locations {
+			t.Run(tc.name+"/"+l.name, func(t *testing.T) {
+				c := qt.New(t)
+
+				converted, err := cast.ToTimeInDefaultLocationE(tc.input, l.location)
+				c.Assert(err, qt.IsNil)
+				assertTimeEqual(t, tc.expected(l.expected), converted)
+				assertLocationEqual(t, l.expected, converted.Location())
+			})
+		}
+	}
+}
+
 func BenchmarkCommonTimeLayouts(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		for _, commonLayout := range []string{"2019-04-29", "2017-05-30T00:00:00Z"} {
