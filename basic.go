@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"reflect"
 	"strconv"
 	"time"
 )
@@ -124,6 +125,11 @@ func ToStringE(i any) (string, error) {
 
 		if i, ok := resolveAlias(i); ok {
 			return ToStringE(i)
+		}
+
+		// Named byte slices such as json.RawMessage are converted like []byte.
+		if v := reflect.ValueOf(i); v.Kind() == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8 {
+			return string(v.Bytes()), nil
 		}
 
 		return "", fmt.Errorf(errorMsg, i, i, "")
