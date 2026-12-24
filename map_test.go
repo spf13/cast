@@ -77,61 +77,34 @@ func runMapTests[K comparable, V cast.Basic | any](t *testing.T, testCases []tes
 				// })
 			})
 
-			// t.Run("Pointer", func(t *testing.T) {
-			// 	t.Run("ToType", func(t *testing.T) {
-			// 		t.Parallel()
+			t.Run("Pointer", func(t *testing.T) {
+				t.Run("ToType", func(t *testing.T) {
+					t.Parallel()
 
-			// 		c := qt.New(t)
+					c := qt.New(t)
 
-			// 		v := to(&testCase.input)
-			// 		if v == nil {
-			// 			return
-			// 		}
+					v := to(&testCase.input)
+					if v == nil {
+						return
+					}
 
-			// 		c.Assert(v, qt.DeepEquals, testCase.expected)
-			// 	})
+					c.Assert(v, qt.DeepEquals, testCase.expected)
+				})
 
-			// 	// t.Run("To", func(t *testing.T) {
-			// 	// 	return
+				t.Run("ToTypeE", func(t *testing.T) {
+					t.Parallel()
 
-			// 	// 	t.Parallel()
+					c := qt.New(t)
 
-			// 	// 	c := qt.New(t)
-
-			// 	// 	v := cast.To[T](&testCase.input)
-			// 	// 	c.Assert(v, qt.DeepEquals, testCase.expected)
-			// 	// })
-
-			// 	t.Run("ToTypeE", func(t *testing.T) {
-			// 		t.Parallel()
-
-			// 		c := qt.New(t)
-
-			// 		v, err := toErr(&testCase.input)
-			// 		if testCase.expectError {
-			// 			c.Assert(err, qt.IsNotNil)
-			// 		} else {
-			// 			c.Assert(err, qt.IsNil)
-			// 			c.Assert(v, qt.DeepEquals, testCase.expected)
-			// 		}
-			// 	})
-
-			// 	// t.Run("ToE", func(t *testing.T) {
-			// 	// 	return
-
-			// 	// 	t.Parallel()
-
-			// 	// 	c := qt.New(t)
-
-			// 	// 	v, err := cast.ToE[T](&testCase.input)
-			// 	// 	if testCase.expectError {
-			// 	// 		c.Assert(err, qt.IsNotNil)
-			// 	// 	} else {
-			// 	// 		c.Assert(err, qt.IsNil)
-			// 	// 		c.Assert(v, qt.DeepEquals, testCase.expected)
-			// 	// 	}
-			// 	// })
-			// })
+					v, err := toErr(&testCase.input)
+					if testCase.expectError {
+						c.Assert(err, qt.IsNotNil)
+					} else {
+						c.Assert(err, qt.IsNil)
+						c.Assert(v, qt.DeepEquals, testCase.expected)
+					}
+				})
+			})
 		})
 	}
 }
@@ -287,4 +260,48 @@ func TestStringMapString(t *testing.T) {
 	}
 
 	runMapTests(t, testCases, cast.ToStringMapString, cast.ToStringMapStringE)
+}
+
+func TestMapPointers(t *testing.T) {
+	t.Run("typed pointer", func(t *testing.T) {
+		c := qt.New(t)
+
+		m := map[string]any{"tag": "tags", "count": 3}
+		ptr := &m
+
+		v, err := cast.ToStringMapE(ptr)
+		c.Assert(err, qt.IsNil)
+		c.Assert(v, qt.DeepEquals, m)
+
+		v, err = cast.ToStringMapE(&ptr)
+		c.Assert(err, qt.IsNil)
+		c.Assert(v, qt.DeepEquals, m)
+
+		ints := map[string]int{"v1": 1}
+
+		vi, err := cast.ToStringMapIntE(&ints)
+		c.Assert(err, qt.IsNil)
+		c.Assert(vi, qt.DeepEquals, ints)
+
+		slices := map[string][]string{"key": {"a", "b"}}
+
+		vs, err := cast.ToStringMapStringSliceE(&slices)
+		c.Assert(err, qt.IsNil)
+		c.Assert(vs, qt.DeepEquals, slices)
+	})
+
+	t.Run("nil pointer", func(t *testing.T) {
+		c := qt.New(t)
+
+		var ptr *map[string]any
+
+		_, err := cast.ToStringMapE(ptr)
+		c.Assert(err, qt.IsNotNil)
+
+		_, err = cast.ToStringMapIntE(ptr)
+		c.Assert(err, qt.IsNotNil)
+
+		_, err = cast.ToStringMapStringSliceE(ptr)
+		c.Assert(err, qt.IsNotNil)
+	})
 }
