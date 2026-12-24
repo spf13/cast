@@ -58,7 +58,17 @@ var TimeFormats = []TimeFormat{
 
 func ParseDateWith(s string, location *time.Location, formats []TimeFormat) (d time.Time, e error) {
 	for _, format := range formats {
-		if d, e = time.Parse(format.Format, s); e == nil {
+		if format.Typ == TimeFormatNamedTimezone {
+			// time.Parse looks a zone abbreviation up in time.Local. When the
+			// local zone knows it, the result is converted to local time and
+			// its clock reading is no longer the one in s. Looking it up in
+			// UTC instead keeps the reading as written on every machine.
+			d, e = time.ParseInLocation(format.Format, s, time.UTC)
+		} else {
+			d, e = time.Parse(format.Format, s)
+		}
+
+		if e == nil {
 
 			// Some time formats have a zone name, but no offset, so it gets
 			// put in that zone name (not the default one passed in to us), but

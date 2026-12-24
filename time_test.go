@@ -297,3 +297,55 @@ func locationEqual(a, b *time.Location) bool {
 
 	return tA.Equal(tB)
 }
+
+// A zone abbreviation carries no offset, so the clock reading is kept and
+// placed in the default location. That must not depend on whether the
+// machine's own zone happens to know the abbreviation.
+func TestTimeNamedZoneDoesNotDependOnLocalZone(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	qt.Assert(t, err, qt.IsNil)
+
+	testCases := []struct {
+		local string
+		input string
+		want  [6]int
+	}{
+		// "GMT" is a zone of Europe/London, but not the one in effect in July.
+		{"Europe/London", "Fri, 05 Jul 2024 10:11:12 GMT", [6]int{2024, 7, 5, 10, 11, 12}},
+		{"Europe/London", "05 Jul 24 10:11 GMT", [6]int{2024, 7, 5, 10, 11, 0}},
+		{"Europe/London", "Friday, 05-Jul-24 10:11:12 GMT", [6]int{2024, 7, 5, 10, 11, 12}},
+		{"Europe/London", "Fri Jul  5 10:11:12 GMT 2024", [6]int{2024, 7, 5, 10, 11, 12}},
+		// "MST" is a zone of America/Denver, but not the one in effect in July.
+		{"America/Denver", "Mon, 01 Jul 2024 15:04:05 MST", [6]int{2024, 7, 1, 15, 4, 5}},
+		// A zone the local zone does not know was already handled.
+		{"Europe/London", "Mon, 01 Jul 2024 15:04:05 MST", [6]int{2024, 7, 1, 15, 4, 5}},
+		{"UTC", "Fri, 05 Jul 2024 10:11:12 GMT", [6]int{2024, 7, 5, 10, 11, 12}},
+	}
+
+	for _, tc := range testCases {
+		tc := tc
+
+		t.Run(tc.local+"/"+tc.input, func(t *testing.T) {
+			c := qt.New(t)
+
+			local, err := time.LoadLocation(tc.local)
+			c.Assert(err, qt.IsNil)
+
+			original := time.Local
+			time.Local = local
+			t.Cleanup(func() { time.Local = original })
+
+			w := tc.want
+
+			got, err := cast.ToTimeE(tc.input)
+			c.Assert(err, qt.IsNil)
+			assertTimeEqual(t, time.Date(w[0], time.Month(w[1]), w[2], w[3], w[4], w[5], 0, time.UTC), got)
+			assertLocationEqual(t, time.UTC, got.Location())
+
+			got, err = cast.ToTimeInDefaultLocationE(tc.input, ny)
+			c.Assert(err, qt.IsNil)
+			assertTimeEqual(t, time.Date(w[0], time.Month(w[1]), w[2], w[3], w[4], w[5], 0, ny), got)
+			assertLocationEqual(t, ny, got.Location())
+		})
+	}
+}
