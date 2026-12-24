@@ -136,6 +136,24 @@ func runMapTests[K comparable, V cast.Basic | any](t *testing.T, testCases []tes
 	}
 }
 
+func TestStringMapTypedSlices(t *testing.T) {
+	c := qt.New(t)
+	input := map[string]any{
+		"ports": []int{80, 443},
+		"names": [2]string{"first name", "last name"},
+		"label": "two words",
+		"bytes": []byte("text"),
+	}
+	got, err := cast.ToStringMapStringSliceE(input)
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.DeepEquals, map[string][]string{
+		"ports": {"80", "443"},
+		"names": {"first name", "last name"},
+		"label": {"two words"},
+		"bytes": {"text"},
+	})
+}
+
 func TestStringMapStringSlice(t *testing.T) {
 	// ToStringMapString inputs/outputs
 	var stringMapString = map[string]string{"key 1": "value 1", "key 2": "value 2", "key 3": "value 3"}
