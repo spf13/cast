@@ -96,7 +96,12 @@ func ToDurationE(i any) (time.Duration, error) {
 		return time.Duration(v), nil
 	case string:
 		if !strings.ContainsAny(s, "nsuµmh") {
-			return time.ParseDuration(s + "ns")
+			if d, err := time.ParseDuration(s + "ns"); err == nil {
+				return d, nil
+			}
+
+			// Report the string that was passed in, not the one with the
+			// unit appended.
 		}
 
 		return time.ParseDuration(s)
