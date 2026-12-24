@@ -14,6 +14,8 @@ import (
 func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (map[K]V, error) {
 	m := map[K]V{}
 
+	i, _ = indirect(i)
+
 	if i == nil {
 		return m, fmt.Errorf(errorMsg, i, i, m)
 	}
@@ -64,6 +66,8 @@ func ToStringMapStringE(i any) (map[string]string, error) {
 // ToStringMapStringSliceE casts any value to a map[string][]string type.
 func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 	m := map[string][]string{}
+
+	i, _ = indirect(i)
 
 	switch v := i.(type) {
 	case map[string][]string:
@@ -140,6 +144,8 @@ func ToStringMapE(i any) (map[string]any, error) {
 
 func toStringMapIntE[T int | int64](i any, fn func(any) T, fnE func(any) (T, error)) (map[string]T, error) {
 	m := map[string]T{}
+
+	i, _ = indirect(i)
 
 	if i == nil {
 		return nil, fmt.Errorf(errorMsg, i, i, m)
