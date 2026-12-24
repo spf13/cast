@@ -8,7 +8,9 @@ package cast_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"path"
+	"strconv"
 	"testing"
 	"time"
 
@@ -64,6 +66,22 @@ func TestTime(t *testing.T) {
 		{"2006", time.Time{}, true},
 		{json.Number("123.4567890"), time.Time{}, true},
 		{testing.T{}, time.Time{}, true},
+		{uint64(math.MaxInt64) + 1, time.Time{}, true},
+		{uint64(math.MaxUint64), time.Time{}, true},
+	}
+
+	// The largest timestamp that still fits is accepted.
+	maxInt64 := uint64(math.MaxInt64)
+	testCases = append(testCases, testCase{maxInt64, time.Unix(math.MaxInt64, 0).UTC(), false})
+
+	// uint only reaches past the int64 range where it is 64 bits wide.
+	if strconv.IntSize == 64 {
+		maxUint64 := uint64(math.MaxUint64)
+
+		testCases = append(testCases,
+			testCase{uint(maxInt64), time.Unix(math.MaxInt64, 0).UTC(), false},
+			testCase{uint(maxUint64), time.Time{}, true},
+		)
 	}
 
 	runTests(t, testCases, cast.ToTime, cast.ToTimeE)
