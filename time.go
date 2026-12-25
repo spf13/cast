@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -48,10 +49,18 @@ func ToTimeInDefaultLocationE(i any, location *time.Location) (tim time.Time, er
 	case int64:
 		return time.Unix(v, 0), nil
 	case uint:
+		if uint64(v) > math.MaxInt64 {
+			return time.Time{}, fmt.Errorf(errorMsg, i, i, time.Time{})
+		}
+
 		return time.Unix(int64(v), 0), nil
 	case uint32:
 		return time.Unix(int64(v), 0), nil
 	case uint64:
+		if v > math.MaxInt64 {
+			return time.Time{}, fmt.Errorf(errorMsg, i, i, time.Time{})
+		}
+
 		return time.Unix(int64(v), 0), nil
 	case nil:
 		return time.Time{}, nil
