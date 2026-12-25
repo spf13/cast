@@ -11,8 +11,89 @@ import (
 	"reflect"
 )
 
+// basicTypes maps each basic kind to its unnamed type.
+var basicTypes = map[reflect.Kind]reflect.Type{
+	reflect.String:  reflect.TypeOf(""),
+	reflect.Bool:    reflect.TypeOf(false),
+	reflect.Int:     reflect.TypeOf(int(0)),
+	reflect.Int8:    reflect.TypeOf(int8(0)),
+	reflect.Int16:   reflect.TypeOf(int16(0)),
+	reflect.Int32:   reflect.TypeOf(int32(0)),
+	reflect.Int64:   reflect.TypeOf(int64(0)),
+	reflect.Uint:    reflect.TypeOf(uint(0)),
+	reflect.Uint8:   reflect.TypeOf(uint8(0)),
+	reflect.Uint16:  reflect.TypeOf(uint16(0)),
+	reflect.Uint32:  reflect.TypeOf(uint32(0)),
+	reflect.Uint64:  reflect.TypeOf(uint64(0)),
+	reflect.Float32: reflect.TypeOf(float32(0)),
+	reflect.Float64: reflect.TypeOf(float64(0)),
+}
+
+// unnamedType returns the unnamed type with the same structure as t, so a
+// defined map type such as http.Header ends up as a plain map type. Basic
+// types, slices and maps are unnamed recursively; other types are kept.
+func unnamedType(t reflect.Type) reflect.Type {
+	if b, ok := basicTypes[t.Kind()]; ok {
+		return b
+	}
+
+	switch t.Kind() {
+	case reflect.Slice:
+		return reflect.SliceOf(unnamedType(t.Elem()))
+	case reflect.Map:
+		return reflect.MapOf(unnamedType(t.Key()), unnamedType(t.Elem()))
+	}
+
+	return t
+}
+
+// unnameMap converts a defined map type to its unnamed map type. The map
+// casters match inputs with type switches, which do not match defined types,
+// so without this a value such as http.Header fails with a cast error.
+func unnameMap(i any) any {
+	if i == nil {
+		return i
+	}
+
+	t := reflect.TypeOf(i)
+	if t.Kind() != reflect.Map {
+		return i
+	}
+
+	u := unnamedType(t)
+	if u == t {
+		return i
+	}
+
+	v := reflect.ValueOf(i)
+	if v.Type().ConvertibleTo(u) {
+		return v.Convert(u).Interface()
+	}
+
+	// Keys or values are defined types themselves, so the map cannot be
+	// converted as a whole. Copy it into a map with unnamed key and value
+	// types instead.
+	if v.IsNil() {
+		return reflect.Zero(u).Interface()
+	}
+
+	out := reflect.MakeMapWithSize(u, v.Len())
+	for iter := v.MapRange(); iter.Next(); {
+		k := iter.Key()
+		val := iter.Value()
+		if !k.CanConvert(u.Key()) || !val.CanConvert(u.Elem()) {
+			return i
+		}
+		out.SetMapIndex(k.Convert(u.Key()), val.Convert(u.Elem()))
+	}
+
+	return out.Interface()
+}
+
 func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (map[K]V, error) {
 	m := map[K]V{}
+
+	i = unnameMap(i)
 
 	if i == nil {
 		return m, fmt.Errorf(errorMsg, i, i, m)
@@ -64,6 +145,8 @@ func ToStringMapStringE(i any) (map[string]string, error) {
 // ToStringMapStringSliceE casts any value to a map[string][]string type.
 func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 	m := map[string][]string{}
+
+	i = unnameMap(i)
 
 	switch v := i.(type) {
 	case map[string][]string:
@@ -140,6 +223,8 @@ func ToStringMapE(i any) (map[string]any, error) {
 
 func toStringMapIntE[T int | int64](i any, fn func(any) T, fnE func(any) (T, error)) (map[string]T, error) {
 	m := map[string]T{}
+
+	i = unnameMap(i)
 
 	if i == nil {
 		return nil, fmt.Errorf(errorMsg, i, i, m)
