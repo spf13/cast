@@ -6,8 +6,12 @@
 package cast_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"html/template"
+	"strconv"
 	"testing"
 	"time"
 
@@ -108,6 +112,22 @@ func TestString(t *testing.T) {
 
 	var ptr *string
 
+	ptrStringer := &fooPtr{val: "bar"}
+	ptrErr := &fuPtr{val: "bar"}
+	stdErr := errors.New("bar")
+	buf := bytes.NewBufferString("bar")
+	var stringerIface fmt.Stringer = ptrStringer
+
+	var nilPtrStringer *fooPtr
+	var nilPtrErr *fuPtr
+	var nilStringer fmt.Stringer
+	var nilErr error
+	var typedNilStringer fmt.Stringer = nilPtrStringer
+	var typedNilErr error = nilPtrErr
+
+	aliasVal := ptrStringerInt(7)
+	aliasPtr := &aliasVal
+
 	testCases := []testCase{
 		{int(8), "8", false},
 		{int8(8), "8", false},
@@ -136,10 +156,28 @@ func TestString(t *testing.T) {
 
 		// Alias
 		{MyString("foo"), "foo", false},
+		{aliasVal, "7", false},
+		{aliasPtr, "custom:7", false},
+		{&aliasPtr, "custom:7", false},
 
 		// Stringer and error
 		{foo{val: "bar"}, "bar", false},
 		{fu{val: "bar"}, "bar", false},
+		{ptrStringer, "bar", false},
+		{&ptrStringer, "bar", false},
+		{&stringerIface, "bar", false},
+		{buf, "bar", false},
+		{&buf, "bar", false},
+		{ptrErr, "bar", false},
+		{&ptrErr, "bar", false},
+		{stdErr, "bar", false},
+		{&stdErr, "bar", false},
+		{&nilPtrStringer, "", false},
+		{&nilPtrErr, "", false},
+		{&nilStringer, "", false},
+		{&nilErr, "", false},
+		{&typedNilStringer, "", false},
+		{&typedNilErr, "", false},
 
 		// Failure cases
 		{testing.T{}, "", true},
@@ -157,10 +195,32 @@ func (x foo) String() string {
 	return x.val
 }
 
+type fooPtr struct {
+	val string
+}
+
+func (x *fooPtr) String() string {
+	return x.val
+}
+
 type fu struct {
 	val string
 }
 
 func (x fu) Error() string {
 	return x.val
+}
+
+type fuPtr struct {
+	val string
+}
+
+func (x *fuPtr) Error() string {
+	return x.val
+}
+
+type ptrStringerInt int
+
+func (x *ptrStringerInt) String() string {
+	return "custom:" + strconv.Itoa(int(*x))
 }
