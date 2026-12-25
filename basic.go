@@ -118,7 +118,7 @@ func ToStringE(i any) (string, error) {
 	case error:
 		return s.Error(), nil
 	default:
-		if i, ok := indirect(i); ok {
+		if i, ok := indirectToStringerOrError(i); ok {
 			return ToStringE(i)
 		}
 
