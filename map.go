@@ -11,7 +11,7 @@ import (
 	"reflect"
 )
 
-func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (map[K]V, error) {
+func toMapE[K comparable, V any](i any, keyFn func(any) (K, error), valFn func(any) V) (map[K]V, error) {
 	m := map[K]V{}
 
 	if i == nil {
@@ -31,14 +31,22 @@ func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (m
 
 	case map[any]V:
 		for k, val := range v {
-			m[keyFn(k)] = val
+			key, err := keyFn(k)
+			if err != nil {
+				return m, fmt.Errorf(errorMsgWith, i, i, m, err)
+			}
+			m[key] = val
 		}
 
 		return m, nil
 
 	case map[any]any:
 		for k, val := range v {
-			m[keyFn(k)] = valFn(val)
+			key, err := keyFn(k)
+			if err != nil {
+				return m, fmt.Errorf(errorMsgWith, i, i, m, err)
+			}
+			m[key] = valFn(val)
 		}
 
 		return m, nil
@@ -53,7 +61,7 @@ func toMapE[K comparable, V any](i any, keyFn func(any) K, valFn func(any) V) (m
 }
 
 func toStringMapE[T any](i any, fn func(any) T) (map[string]T, error) {
-	return toMapE(i, ToString, fn)
+	return toMapE(i, ToStringE, fn)
 }
 
 // ToStringMapStringE casts any value to a map[string]string type.
