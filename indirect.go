@@ -24,10 +24,23 @@ func indirect(i any) (any, bool) {
 	}
 
 	v := reflect.ValueOf(i)
+	type pointerVisit struct {
+		typ  reflect.Type
+		addr uintptr
+	}
+	seen := make(map[pointerVisit]struct{})
 
 	for v.Kind() == reflect.Pointer || (v.Kind() == reflect.Interface && v.Elem().Kind() == reflect.Pointer) {
 		if v.IsNil() {
 			return nil, true
+		}
+
+		if v.Kind() == reflect.Pointer {
+			visit := pointerVisit{typ: v.Type(), addr: v.Pointer()}
+			if _, ok := seen[visit]; ok {
+				return i, false
+			}
+			seen[visit] = struct{}{}
 		}
 
 		v = v.Elem()
