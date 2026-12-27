@@ -15,9 +15,9 @@ Cast is a library to convert between different go types in a consistent and easy
 
 Cast provides simple functions to easily convert a number to a string, an
 interface into a bool, etc. Cast does this intelligently when an obvious
-conversion is possible. It doesn’t make any attempts to guess what you meant,
-for example you can only convert a string to an int when it is a string
-representation of an int such as “8”. Cast was developed for use in
+conversion is possible. It doesn’t make any attempts to guess what you meant.
+See [Parsing integer strings](#parsing-integer-strings) for the exact rules,
+including decimal strings. Cast was developed for use in
 [Hugo](https://gohugo.io), a website engine which uses YAML, TOML or JSON
 for meta data.
 
@@ -67,6 +67,7 @@ the code for a complete set.
     cast.ToInt(8)                  // 8
     cast.ToInt(8.31)               // 8
     cast.ToInt("8")                // 8
+    cast.ToInt("8.31")             // 8
     cast.ToInt(true)               // 1
     cast.ToInt(false)              // 0
 
@@ -79,6 +80,10 @@ the code for a complete set.
 `ToInt` and the other integer conversions detect the base from the string
 prefix: `0b` for binary, `0o` or a leading `0` for octal, and `0x` for
 hexadecimal. Without a prefix, the base is decimal.
+
+Decimal fractions are truncated rather than rejected, so `ToInt("1.5")` is `1`.
+Exponent notation such as `"1e3"` is not converted: `ToInt` returns 0 and
+`ToIntE` returns an error.
 
 Use `ToBase` with base 10 for zero-padded decimal strings:
 
