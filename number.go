@@ -377,11 +377,12 @@ func trimZeroDecimal(s string) string {
 // trimDecimal drops the fraction only for [+-]?[0-9]*[.][0-9]*.
 // Leave malformed input intact so strconv can report it.
 func trimDecimal(s string) string {
-	integer, fraction, found := strings.Cut(s, ".")
-	if !found {
+	dot := strings.IndexByte(s, '.')
+	if dot < 0 {
 		return s
 	}
 
+	integer, fraction := s[:dot], s[dot+1:]
 	digits := integer
 	if len(digits) > 0 && (digits[0] == '+' || digits[0] == '-') {
 		digits = digits[1:]
