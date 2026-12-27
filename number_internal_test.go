@@ -65,6 +65,10 @@ func TestTrimDecimal(t *testing.T) {
 		{"10.0000000001", "10"},
 		{"10000000000000.0000000000", "10000000000000"},
 
+		{"1_0.5", "1_0.5"},
+		{"0x10.5", "0x10.5"},
+		{"++1.5", "++1.5"},
+		{"1.５", "1.５"},
 		{"10...17", "10...17"},
 		{"10.foobar", "10.foobar"},
 		{"10.0i", "10.0i"},
@@ -182,6 +186,30 @@ func BenchmarkDecimal(b *testing.B) {
 					_ = v
 				}
 			})
+		})
+	}
+}
+
+func BenchmarkToInt64EString(b *testing.B) {
+	for _, tc := range []struct {
+		input   string
+		want    int64
+		wantErr bool
+	}{
+		{"12345", 12345, false},
+		{"12345.67", 12345, false},
+		{"-.25", 0, false},
+		{"12345.67x", 0, true},
+	} {
+		b.Run(tc.input, func(b *testing.B) {
+			var input any = tc.input
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				got, err := ToInt64E(input)
+				if got != tc.want || (err != nil) != tc.wantErr {
+					b.Fatalf("ToInt64E(%q) = (%d, %v)", input, got, err)
+				}
+			}
 		})
 	}
 }

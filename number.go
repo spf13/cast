@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -375,29 +374,42 @@ func trimZeroDecimal(s string) string {
 	return s
 }
 
-var stringNumberRe = regexp.MustCompile(`^([-+]?\d*)(\.\d*)?$`)
-
-// see [BenchmarkDecimal] for details about the implementation
+// trimDecimal drops the fraction only for [+-]?[0-9]*[.][0-9]*.
+// Leave malformed input intact so strconv can report it.
 func trimDecimal(s string) string {
-	if !strings.Contains(s, ".") {
+	dot := strings.IndexByte(s, '.')
+	if dot < 0 {
 		return s
 	}
 
-	matches := stringNumberRe.FindStringSubmatch(s)
-	if matches != nil {
-		// matches[1] is the captured integer part with sign
-		s = matches[1]
+	integer, fraction := s[:dot], s[dot+1:]
+	digits := integer
+	if len(digits) > 0 && (digits[0] == '+' || digits[0] == '-') {
+		digits = digits[1:]
+	}
 
-		// handle special cases
-		switch s {
-		case "-", "+":
-			s += "0"
-		case "":
-			s = "0"
+	if !decimalDigits(digits) || !decimalDigits(fraction) {
+		return s
+	}
+
+	switch integer {
+	case "":
+		return "0"
+	case "+":
+		return "+0"
+	case "-":
+		return "-0"
+	}
+
+	return integer
+}
+
+func decimalDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
 		}
-
-		return s
 	}
 
-	return s
+	return true
 }
