@@ -18,6 +18,27 @@ import (
 	"github.com/spf13/cast/internal"
 )
 
+func ExampleToTimeInDefaultLocation() {
+	const input = "2024-09-09 20:46:05"
+	east := time.FixedZone("UTC+8", 8*60*60)
+
+	// ToTime interprets the input as UTC. Calling In only changes its display.
+	asUTC := cast.ToTime(input)
+	fmt.Println(asUTC.Format(time.RFC3339))
+	fmt.Println(asUTC.In(east).Format(time.RFC3339))
+
+	// To interpret the clock reading in UTC+8, specify it while parsing.
+	asEast := cast.ToTimeInDefaultLocation(input, east)
+	fmt.Println(asEast.Format(time.RFC3339))
+	fmt.Println(asEast.Before(asUTC))
+
+	// Output:
+	// 2024-09-09T20:46:05Z
+	// 2024-09-10T04:46:05+08:00
+	// 2024-09-09T20:46:05+08:00
+	// true
+}
+
 func TestTime(t *testing.T) {
 	var ptr *time.Time
 
