@@ -108,6 +108,8 @@ func TestString(t *testing.T) {
 
 	var ptr *string
 
+	rawMessage := json.RawMessage(`{"a":1}`)
+
 	testCases := []testCase{
 		{int(8), "8", false},
 		{int8(8), "8", false},
@@ -136,6 +138,10 @@ func TestString(t *testing.T) {
 
 		// Alias
 		{MyString("foo"), "foo", false},
+		{MyBytes("one time"), "one time", false},
+		{json.RawMessage(`{"a":1}`), `{"a":1}`, false},
+		{&rawMessage, `{"a":1}`, false},
+		{MyBytes(nil), "", false},
 
 		// Stringer and error
 		{foo{val: "bar"}, "bar", false},
@@ -148,6 +154,8 @@ func TestString(t *testing.T) {
 
 	runTests(t, testCases, cast.ToString, cast.ToStringE)
 }
+
+type MyBytes []byte
 
 type foo struct {
 	val string
