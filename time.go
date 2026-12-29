@@ -15,7 +15,10 @@ import (
 	"github.com/spf13/cast/internal"
 )
 
-// ToTimeE any value to a [time.Time] type.
+// ToTimeE casts a value to a [time.Time].
+// Like [ToTime], it interprets date and time strings such as "2006-01-02 15:04:05"
+// without a time zone as UTC. To interpret them in another location, use
+// [ToTimeInDefaultLocationE] with that location or [time.Local].
 func ToTimeE(i any) (time.Time, error) {
 	return ToTimeInDefaultLocationE(i, time.UTC)
 }
