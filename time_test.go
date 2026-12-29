@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"regexp"
 	"testing"
 	"time"
 
@@ -296,4 +297,44 @@ func locationEqual(a, b *time.Location) bool {
 	}
 
 	return tA.Equal(tB)
+}
+
+// A string without a unit is read as nanoseconds. When it cannot be parsed,
+// the error must name the string that was passed in, not that string with
+// the "ns" unit appended to it.
+func TestDurationErrorNamesInput(t *testing.T) {
+	testCases := []struct {
+		input string
+		want  string
+	}{
+		{"", `time: invalid duration ""`},
+		{"1d", `time: unknown unit "d" in duration "1d"`},
+		{"test", `time: invalid duration "test"`},
+		{"1e3", `time: unknown unit "e" in duration "1e3"`},
+		{"5 ", `time: unknown unit " " in duration "5 "`},
+		// A unit was given, so the string was never changed.
+		{"5x5s", `time: unknown unit "x" in duration "5x5s"`},
+	}
+
+	for _, tc := range testCases {
+		tc := tc
+
+		t.Run(tc.input, func(t *testing.T) {
+			c := qt.New(t)
+
+			d, err := cast.ToDurationE(tc.input)
+			c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta(tc.want))
+			c.Assert(d, qt.Equals, time.Duration(0))
+		})
+	}
+
+	c := qt.New(t)
+
+	d, err := cast.ToDurationE("5")
+	c.Assert(err, qt.IsNil)
+	c.Assert(d, qt.Equals, time.Duration(5))
+
+	d, err = cast.ToDurationE("0")
+	c.Assert(err, qt.IsNil)
+	c.Assert(d, qt.Equals, time.Duration(0))
 }
