@@ -148,6 +148,8 @@ func toNumberE[T Number](i any, base int) (T, error) {
 	switch s := i.(type) {
 	case string:
 		text = s
+	case []byte:
+		text = string(s)
 	case json.Number:
 		// A JSON number is already numeric, even when decoded with UseNumber.
 		text = string(s)

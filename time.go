@@ -31,6 +31,8 @@ func ToTimeInDefaultLocationE(i any, location *time.Location) (tim time.Time, er
 		return v, nil
 	case string:
 		return StringToDateInDefaultLocation(v, location)
+	case []byte:
+		return StringToDateInDefaultLocation(string(v), location)
 	case json.Number:
 		// Originally this used ToInt64E, but adding string float conversion broke ToTime.
 		// the behavior of ToTime would have changed if we continued using it.
@@ -100,6 +102,8 @@ func ToDurationE(i any) (time.Duration, error) {
 		}
 
 		return time.ParseDuration(s)
+	case []byte:
+		return ToDurationE(string(s))
 	case nil:
 		return time.Duration(0), nil
 	default:

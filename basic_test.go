@@ -164,3 +164,27 @@ type fu struct {
 func (x fu) Error() string {
 	return x.val
 }
+
+func TestByteSliceCasts(t *testing.T) {
+	if v, err := cast.ToBoolE([]byte("true")); err != nil || !v {
+		t.Errorf("ToBoolE([]byte(true)) = %v, %v", v, err)
+	}
+	if _, err := cast.ToBoolE([]byte("yes")); err == nil {
+		t.Error("ToBoolE([]byte(yes)) expected error")
+	}
+	if v, err := cast.ToIntE([]byte("42")); err != nil || v != 42 {
+		t.Errorf("ToIntE([]byte(42)) = %v, %v", v, err)
+	}
+	if v, err := cast.ToFloat64E([]byte("4.5")); err != nil || v != 4.5 {
+		t.Errorf("ToFloat64E([]byte(4.5)) = %v, %v", v, err)
+	}
+	if v, err := cast.ToUintE([]byte("-1")); err == nil {
+		t.Errorf("ToUintE([]byte(-1)) = %v, expected error", v)
+	}
+	if v, err := cast.ToDurationE([]byte("1h30m")); err != nil || v.String() != "1h30m0s" {
+		t.Errorf("ToDurationE([]byte(1h30m)) = %v, %v", v, err)
+	}
+	if v, err := cast.ToTimeE([]byte("2020-01-02")); err != nil || v.Year() != 2020 {
+		t.Errorf("ToTimeE([]byte(2020-01-02)) = %v, %v", v, err)
+	}
+}

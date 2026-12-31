@@ -50,6 +50,8 @@ func ToBoolE(i any) (bool, error) {
 		return b != 0, nil
 	case string:
 		return strconv.ParseBool(b)
+	case []byte:
+		return strconv.ParseBool(string(b))
 	case json.Number:
 		v, err := ToInt64E(b)
 		if err == nil {
