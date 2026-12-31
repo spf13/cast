@@ -192,6 +192,32 @@ func TestStringMapStringSlice(t *testing.T) {
 	runMapTests(t, testCases, cast.ToStringMapStringSlice, cast.ToStringMapStringSliceE)
 }
 
+func TestStringMapStringSliceInvalidElement(t *testing.T) {
+	bad := []any{"valid", struct{}{}}
+	onlyBad := map[string][]string{"bad": nil}
+	mixed := map[string][]string{"bad": nil, "ok": {"kept"}}
+
+	for _, tc := range []struct {
+		input any
+		want  map[string][]string
+	}{
+		{map[string][]any{"bad": bad}, onlyBad},
+		{map[string]any{"bad": bad}, onlyBad},
+		{map[any][]any{"bad": bad}, onlyBad},
+		{map[string][]any{"bad": bad, "ok": {"kept"}}, mixed},
+		{map[string]any{"bad": bad, "ok": []any{"kept"}}, mixed},
+		{map[any][]any{"bad": bad, "ok": {"kept"}}, mixed},
+	} {
+		t.Run("", func(t *testing.T) {
+			c := qt.New(t)
+			got, err := cast.ToStringMapStringSliceE(tc.input)
+			c.Assert(err, qt.IsNotNil)
+			c.Assert(got, qt.DeepEquals, tc.want)
+			c.Assert(cast.ToStringMapStringSlice(tc.input), qt.DeepEquals, tc.want)
+		})
+	}
+}
+
 func TestStringMap(t *testing.T) {
 	testCases := []testCase{
 		{map[any]any{"tag": "tags", "group": "groups"}, map[string]any{"tag": "tags", "group": "groups"}, false},

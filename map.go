@@ -65,14 +65,24 @@ func ToStringMapStringE(i any) (map[string]string, error) {
 func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 	m := map[string][]string{}
 
+	// Keep converting after an error so ToStringMapStringSlice retains all keys.
+	var sliceErr error
+	convertSlice := func(v []any) []string {
+		s, err := ToStringSliceE(v)
+		if err != nil && sliceErr == nil {
+			sliceErr = err
+		}
+		return s
+	}
+
 	switch v := i.(type) {
 	case map[string][]string:
 		return v, nil
 	case map[string][]any:
 		for k, val := range v {
-			m[ToString(k)] = ToStringSlice(val)
+			m[ToString(k)] = convertSlice(val)
 		}
-		return m, nil
+		return m, sliceErr
 	case map[string]string:
 		for k, val := range v {
 			m[ToString(k)] = []string{val}
@@ -81,14 +91,14 @@ func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 		for k, val := range v {
 			switch vt := val.(type) {
 			case []any:
-				m[ToString(k)] = ToStringSlice(vt)
+				m[ToString(k)] = convertSlice(vt)
 			case []string:
 				m[ToString(k)] = vt
 			default:
 				m[ToString(k)] = []string{ToString(val)}
 			}
 		}
-		return m, nil
+		return m, sliceErr
 	case map[any][]string:
 		for k, val := range v {
 			m[ToString(k)] = ToStringSlice(val)
@@ -101,9 +111,9 @@ func ToStringMapStringSliceE(i any) (map[string][]string, error) {
 		return m, nil
 	case map[any][]any:
 		for k, val := range v {
-			m[ToString(k)] = ToStringSlice(val)
+			m[ToString(k)] = convertSlice(val)
 		}
-		return m, nil
+		return m, sliceErr
 	case map[any]any:
 		for k, val := range v {
 			key, err := ToStringE(k)
