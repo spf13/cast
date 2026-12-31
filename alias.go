@@ -4,27 +4,7 @@
 // license that can be found in the LICENSE file.
 package cast
 
-import (
-	"reflect"
-	"slices"
-)
-
-var kindNames = []string{
-	reflect.String:  "string",
-	reflect.Bool:    "bool",
-	reflect.Int:     "int",
-	reflect.Int8:    "int8",
-	reflect.Int16:   "int16",
-	reflect.Int32:   "int32",
-	reflect.Int64:   "int64",
-	reflect.Uint:    "uint",
-	reflect.Uint8:   "uint8",
-	reflect.Uint16:  "uint16",
-	reflect.Uint32:  "uint32",
-	reflect.Uint64:  "uint64",
-	reflect.Float32: "float32",
-	reflect.Float64: "float64",
-}
+import "reflect"
 
 var kinds = map[reflect.Kind]func(reflect.Value) any{
 	reflect.String:  func(v reflect.Value) any { return v.String() },
@@ -53,8 +33,8 @@ func resolveAlias(i any) (any, bool) {
 
 	t := reflect.TypeOf(i)
 
-	// Not a named type
-	if t.Name() == "" || slices.Contains(kindNames, t.Name()) {
+	// Not a named type (predeclared and unnamed types have an empty PkgPath)
+	if t.PkgPath() == "" {
 		return i, false
 	}
 

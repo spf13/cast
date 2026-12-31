@@ -85,3 +85,25 @@ func TestAlias(t *testing.T) {
 		})
 	}
 }
+
+func TestAliasShadowedPredeclaredName(t *testing.T) {
+	t.Run("string", func(t *testing.T) {
+		type string int
+
+		c := qt.New(t)
+		actual, ok := resolveAlias(string(42))
+
+		c.Assert(actual, qt.Equals, 42)
+		c.Assert(ok, qt.Equals, true)
+	})
+
+	t.Run("int", func(t *testing.T) {
+		type int string
+
+		c := qt.New(t)
+		actual, ok := resolveAlias(int("hello"))
+
+		c.Assert(actual, qt.Equals, "hello")
+		c.Assert(ok, qt.Equals, true)
+	})
+}
